@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Face Attendance Recorder (Persistent)</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background: #f8f8f8;
+      padding: 20px;
+    }
+    h1 {
+      color: #333;
+    }
+    video {
+      border: 2px solid #333;
+      margin-top: 10px;
+      border-radius: 6px;
+    }
+    #buttons {
+      margin-top: 15px;
+    }
+    button {
+      margin: 5px;
+      padding: 10px 20px;
+      background: #007BFF;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #0056b3;
+    }
+    #gallery {
+      margin-top: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 15px;
+    }
+    .image-card {
+      background: white;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      padding: 10px;
+      box-shadow: 2px 2px 5px rgba(0,0,0,0.1);
+    }
+    .image-card img {
+      width: 200px;
+      border-radius: 5px;
+    }
+    .timestamp {
+      font-size: 12px;
+      color: #555;
+      margin-top: 5px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>📸 Face Attendance Recorder</h1>
+  <p>Capture face, save with date & time, and view captured records (persistent).</p>
+
+  <video id="video" width="320" height="240" autoplay></video>
+  <canvas id="canvas" width="320" height="240" style="display:none;"></canvas>
+
+  <div id="buttons">
+    <button id="capture">Capture & Save</button>
+    <button id="clear">Clear All</button>
+  </div>
+
+  <div id="gallery"></div>
+
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const context = canvas.getContext('2d');
+    const captureBtn = document.getElementById('capture');
+    const clearBtn = document.getElementById('clear');
+    const gallery = document.getElementById('gallery');
+
+    // Load stored images on startup
+    window.addEventListener('load', () => {
+      const storedData = JSON.parse(localStorage.getItem('attendanceImages')) || [];
+      storedData.forEach(item => displayImage(item.image, item.timestamp));
+    });
+
+    // Start webcam
+    navigator.mediaDevices.getUserMedia({ video: true })
+      .then(stream => { video.srcObject = stream; })
+      .catch(err => alert("Camera access denied: " + err));
+
+    // Capture and save image
+    captureBtn.addEventListener('click', () => {
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      // Add timestamp
+      const now = new Date();
+      const dateTime = now.toLocaleString();
+      context.font = "16px Arial";
+      context.fillStyle = "yellow";
+      context.fillText(dateTime, 10, 20);
+
+      // Convert to base64
+      const imageData = canvas.toDataURL("image/png");
+
+      // Save to localStorage
+      const storedData = JSON.parse(localStorage.getItem('attendanceImages')) || [];
+      storedData.push({ image: imageData, timestamp: dateTime });
+      localStorage.setItem('attendanceImages', JSON.stringify(storedData));
+
+      // Show in gallery
+      displayImage(imageData, dateTime);
+
+      // Optional: Auto download
+      const link = document.createElement('a');
+      const filename = `attendance_${now.toISOString().replace(/[:.]/g, '-')}.png`;
+      link.download = filename;
+      link.href = imageData;
+      link.click();
+    });
+
+    // Display image in gallery
+    function displayImage(imageData, dateTime) {
+      const card = document.createElement('div');
+      card.classList.add('image-card');
+      card.innerHTML = `
+        <img src="${imageData}" alt="Captured Image">
+        <div class="timestamp">${dateTime}</div>
+      `;
+      gallery.prepend(card);
+    }
+
+    // Clear all data
+    clearBtn.addEventListener('click', () => {
+      if (confirm("Are you sure you want to clear all captured images?")) {
+        localStorage.removeItem('attendanceImages');
+        gallery.innerHTML = "";
+      }
+    });
+  </script>
+
+</body>
+</html>
